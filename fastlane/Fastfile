@@ -1,0 +1,43 @@
+default_platform(:android)
+
+platform :android do
+  desc "Build the debug APK used by CI"
+  lane :ci do
+    gradle(
+      task: "assemble",
+      build_type: "Debug",
+      project_dir: File.expand_path("../android", __dir__)
+    )
+  end
+
+  desc "Build and distribute a debug APK with Firebase App Distribution"
+  lane :firebase do |options|
+    firebase_app_id = ENV["FIREBASE_APP_ID"]
+    credentials_path = ENV["GOOGLE_APPLICATION_CREDENTIALS"]
+
+    UI.user_error!("FIREBASE_APP_ID is required") if firebase_app_id.to_s.empty?
+    UI.user_error!("GOOGLE_APPLICATION_CREDENTIALS is required") if credentials_path.to_s.empty?
+    UI.user_error!("Firebase credentials file was not found") unless File.file?(credentials_path)
+
+    ci
+
+    artifact_path = File.expand_path(
+      "../android/app/build/outputs/apk/debug/app-debug.apk",
+      __dir__
+    )
+    UI.user_error!("Debug APK was not found at #{artifact_path}") unless File.file?(artifact_path)
+
+    notes = options[:release_notes].to_s
+    notes = ENV.fetch("RELEASE_NOTES", "").to_s if notes.empty?
+    notes = last_git_commit[:message] if notes.empty?
+
+    firebase_app_distribution(
+      app: firebase_app_id,
+      service_credentials_file: credentials_path,
+      android_artifact_type: "APK",
+      android_artifact_path: artifact_path,
+      groups: ENV.fetch("FIREBASE_TESTER_GROUP", "QA-Team"),
+      release_notes: notes
+    )
+  end
+end
