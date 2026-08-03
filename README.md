@@ -73,3 +73,20 @@ src/
 2. `android-debug` — ติดตั้ง JDK/Android NDK และ build debug APK
 
 ก่อนทำ release/CD ควรเพิ่ม Android release keystore และ iOS signing certificates เป็น repository/environment secrets ห้าม commit credentials ลง Git
+
+### Firebase App Distribution with Fastlane
+
+Fastlane provides two Android lanes:
+
+```bash
+bundle exec fastlane android ci
+bundle exec fastlane android firebase
+```
+
+The `ci` lane builds a debug APK. The `firebase` lane builds the same APK and distributes it to the Firebase tester group configured by `FIREBASE_TESTER_GROUP` (default: `QA-Team`). It requires:
+
+- `FIREBASE_APP_ID`
+- `GOOGLE_APPLICATION_CREDENTIALS`, pointing to a Firebase service-account JSON file
+- Optional `RELEASE_NOTES`
+
+GitHub Actions exposes the distribution as a manually triggered `Firebase Distribution` workflow. The job reads `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_APP_ID` from the `firebase-distribution` GitHub Environment.
