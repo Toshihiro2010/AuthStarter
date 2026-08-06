@@ -5,6 +5,13 @@
   "packageManager": "yarn@3.6.4",
   "scripts": {
     "android": "react-native run-android",
+    "android:sit": "react-native run-android --mode sitDebug",
+    "android:uat": "react-native run-android --mode uatDebug",
+    "android:prod": "react-native run-android --mode prodDebug",
+    "build:android:sit:debug": "react-native build-android --tasks assembleSitDebug",
+    "build:android:sit": "react-native build-android --tasks assembleSitRelease",
+    "build:android:uat": "react-native build-android --tasks assembleUatRelease",
+    "build:android:prod": "react-native build-android --tasks bundleProdRelease",
     "ios": "react-native run-ios",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -17,6 +24,7 @@
     "@react-native/new-app-screen": "0.86.2",
     "react": "19.2.3",
     "react-native": "0.86.2",
+    "react-native-config": "^1.6.1",
     "react-native-safe-area-context": "^5.5.2"
   },
   "devDependencies": {

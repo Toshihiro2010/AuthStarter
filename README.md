@@ -42,6 +42,61 @@ yarn ios
 
 ข้อมูลสมัครสมาชิกถูกเก็บใน memory เท่านั้นและจะหายเมื่อ reload app
 
+## Android environments
+
+Android uses product flavors and `react-native-config` to select a checked-in,
+non-secret configuration file for each environment:
+
+```text
+sit  -> .env.sit  -> com.authstarter.sit
+uat  -> .env.uat  -> com.authstarter.uat
+prod -> .env.prod -> com.authstarter
+```
+
+Run a debug build with:
+
+```bash
+yarn android:sit
+yarn android:uat
+yarn android:prod
+```
+
+Build distributable Android artifacts with:
+
+```bash
+yarn build:android:sit        # signed SIT release APK
+yarn build:android:uat        # signed UAT release APK
+yarn build:android:prod       # signed PROD release AAB
+```
+
+CI can build the unsigned-for-distribution SIT debug artifact with
+`yarn build:android:sit:debug`.
+
+Application code should import the validated configuration from
+`src/config/env.ts`. Values stored in `.env.*` are bundled into the app and must
+not contain passwords, service-account credentials, signing credentials, or
+other secrets. Replace the example API URLs before connecting a real backend.
+
+### Android release signing
+
+SIT and UAT share a non-production signing key. PROD uses a separate production
+key. Create the non-production key locally from the repository root:
+
+```bash
+keytool -genkeypair -v \
+  -storetype PKCS12 \
+  -keystore android/app/authstarter-nonprod.keystore \
+  -alias authstarter-nonprod \
+  -keyalg RSA \
+  -keysize 2048 \
+  -validity 10000
+```
+
+Copy `android/keystore.properties.example` to `android/keystore.properties`,
+then replace only the non-production placeholder passwords. Both the real
+properties file and `*.keystore` files are ignored by Git. CI will receive the
+same values from GitHub Environment secrets instead of committing them.
+
 ## Quality checks
 
 ```bash
@@ -70,7 +125,7 @@ src/
 `.github/workflows/ci.yml` ทำงานเมื่อ push เข้า `main`/`develop` และทุก pull request โดยมีสอง jobs:
 
 1. `quality` — lint, typecheck, tests
-2. `android-debug` — ติดตั้ง JDK/Android NDK และ build debug APK
+2. `android-sit-debug` — ติดตั้ง JDK/Android NDK และ build `sitDebug` APK
 
 ก่อนทำ release/CD ควรเพิ่ม Android release keystore และ iOS signing certificates เป็น repository/environment secrets ห้าม commit credentials ลง Git
 
