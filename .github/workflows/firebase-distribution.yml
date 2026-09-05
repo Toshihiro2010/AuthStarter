@@ -3,6 +3,13 @@ name: Firebase Distribution
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: Environment to build and distribute
+        required: true
+        type: choice
+        options:
+          - sit
+          - uat
       release_notes:
         description: Release notes shown to Firebase testers
         required: false
@@ -12,15 +19,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: firebase-distribution
+  group: firebase-distribution-${{ inputs.environment }}
   cancel-in-progress: false
 
 jobs:
   distribute:
-    name: Distribute Android APK
+    name: Distribute Android ${{ inputs.environment }} release APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    environment: firebase-distribution
+    environment: ${{ inputs.environment }}
 
     steps:
       - name: Checkout repository
@@ -64,25 +71,57 @@ jobs:
       - name: Install Android NDK
         run: sdkmanager "ndk;27.0.12077973"
 
+      - name: Validate deployment configuration
+        env:
+          FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
+          FIREBASE_TESTER_GROUP: ${{ vars.FIREBASE_TESTER_GROUP }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          NON_PROD_KEYSTORE_BASE64: ${{ secrets.NON_PROD_KEYSTORE_BASE64 }}
+          NON_PROD_KEYSTORE_PASSWORD: ${{ secrets.NON_PROD_KEYSTORE_PASSWORD }}
+          NON_PROD_KEY_ALIAS: ${{ secrets.NON_PROD_KEY_ALIAS }}
+          NON_PROD_KEY_PASSWORD: ${{ secrets.NON_PROD_KEY_PASSWORD }}
+        run: |
+          test -n "$FIREBASE_APP_ID"
+          test -n "$FIREBASE_TESTER_GROUP"
+          test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
+          test -n "$NON_PROD_KEYSTORE_BASE64"
+          test -n "$NON_PROD_KEYSTORE_PASSWORD"
+          test -n "$NON_PROD_KEY_ALIAS"
+          test -n "$NON_PROD_KEY_PASSWORD"
+
       - name: Create Firebase credentials file
         env:
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
         run: |
           test -n "$FIREBASE_SERVICE_ACCOUNT_JSON"
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
+          chmod 600 "$RUNNER_TEMP/firebase-service-account.json"
+
+      - name: Create non-production Android keystore
+        env:
+          NON_PROD_KEYSTORE_BASE64: ${{ secrets.NON_PROD_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$NON_PROD_KEYSTORE_BASE64"
+          printf '%s' "$NON_PROD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/authstarter-nonprod.keystore"
+          chmod 600 "$RUNNER_TEMP/authstarter-nonprod.keystore"
 
       - name: Build and distribute with Fastlane
         env:
+          APP_ENV: ${{ inputs.environment }}
           FIREBASE_APP_ID: ${{ vars.FIREBASE_APP_ID }}
-          FIREBASE_TESTER_GROUP: QA-Team
+          FIREBASE_TESTER_GROUP: ${{ vars.FIREBASE_TESTER_GROUP }}
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-service-account.json
+          NON_PROD_KEYSTORE_FILE: ${{ runner.temp }}/authstarter-nonprod.keystore
+          NON_PROD_KEYSTORE_PASSWORD: ${{ secrets.NON_PROD_KEYSTORE_PASSWORD }}
+          NON_PROD_KEY_ALIAS: ${{ secrets.NON_PROD_KEY_ALIAS }}
+          NON_PROD_KEY_PASSWORD: ${{ secrets.NON_PROD_KEY_PASSWORD }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
         run: bundle exec fastlane android firebase
 
-      - name: Upload distributed APK
+      - name: Upload distributed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: authstarter-firebase-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: authstarter-${{ inputs.environment }}-release-apk
+          path: android/app/build/outputs/apk/${{ inputs.environment }}/release/app-${{ inputs.environment }}-release.apk
           if-no-files-found: error
           retention-days: 7

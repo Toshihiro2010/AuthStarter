@@ -2,6 +2,20 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+project.ext.envConfigFiles = [
+    sitdebug: ".env.sit",
+    sitdebugoptimized: ".env.sit",
+    sitrelease: ".env.sit",
+    uatdebug: ".env.uat",
+    uatdebugoptimized: ".env.uat",
+    uatrelease: ".env.uat",
+    proddebug: ".env.prod",
+    proddebugoptimized: ".env.prod",
+    prodrelease: ".env.prod",
+]
+
+apply from: project(':react-native-config').projectDir.getPath() + "/dotenv.gradle"
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -21,7 +35,14 @@ react {
     //   The list of variants to that are debuggable. For those we're going to
     //   skip the bundling of the JS bundle and the assets. Default is "debug", "debugOptimized".
     //   If you add flavors like lite, prod, etc. you'll have to list your debuggableVariants.
-    // debuggableVariants = ["liteDebug", "liteDebugOptimized", "prodDebug", "prodDebugOptimized"]
+    debuggableVariants = [
+        "sitDebug",
+        "sitDebugOptimized",
+        "uatDebug",
+        "uatDebugOptimized",
+        "prodDebug",
+        "prodDebugOptimized",
+    ]
 
     /* Bundling */
     //   A list containing the node command and its flags. Default is just 'node'.
@@ -72,6 +93,17 @@ def enableProguardInReleaseBuilds = false
  */
 def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
 
+def signingProperties = new Properties()
+def signingPropertiesFile = rootProject.file("keystore.properties")
+
+if (signingPropertiesFile.exists()) {
+    signingPropertiesFile.withInputStream { signingProperties.load(it) }
+}
+
+def signingValue = { key ->
+    System.getenv(key) ?: signingProperties.getProperty(key)
+}
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -92,15 +124,52 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        nonProd {
+            def keystorePath = signingValue("NON_PROD_KEYSTORE_FILE")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword signingValue("NON_PROD_KEYSTORE_PASSWORD")
+                keyAlias signingValue("NON_PROD_KEY_ALIAS")
+                keyPassword signingValue("NON_PROD_KEY_PASSWORD")
+            }
+        }
+        production {
+            def keystorePath = signingValue("PROD_KEYSTORE_FILE")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword signingValue("PROD_KEYSTORE_PASSWORD")
+                keyAlias signingValue("PROD_KEY_ALIAS")
+                keyPassword signingValue("PROD_KEY_PASSWORD")
+            }
+        }
+    }
+    flavorDimensions "environment"
+    productFlavors {
+        sit {
+            dimension "environment"
+            applicationIdSuffix ".sit"
+            versionNameSuffix "-sit"
+            resValue "string", "app_name", "AuthStarter SIT"
+            signingConfig signingConfigs.nonProd
+        }
+        uat {
+            dimension "environment"
+            applicationIdSuffix ".uat"
+            versionNameSuffix "-uat"
+            resValue "string", "app_name", "AuthStarter UAT"
+            signingConfig signingConfigs.nonProd
+        }
+        prod {
+            dimension "environment"
+            resValue "string", "app_name", "AuthStarter"
+            signingConfig signingConfigs.production
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
