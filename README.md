@@ -131,17 +131,39 @@ src/
 
 ### Firebase App Distribution with Fastlane
 
-Fastlane provides two Android lanes:
+Fastlane provides separate release build lanes for SIT and UAT:
 
 ```bash
-bundle exec fastlane android ci
-bundle exec fastlane android firebase
+bundle exec fastlane android sit_release
+bundle exec fastlane android uat_release
+APP_ENV=sit bundle exec fastlane android firebase
+APP_ENV=uat bundle exec fastlane android firebase
 ```
 
-The `ci` lane builds a debug APK. The `firebase` lane builds the same APK and distributes it to the Firebase tester group configured by `FIREBASE_TESTER_GROUP` (default: `QA-Team`). It requires:
+The `firebase` lane builds the selected signed release APK and distributes it
+to the corresponding Firebase project. GitHub Actions exposes it as a manually
+triggered `Firebase Distribution` workflow with a `sit`/`uat` selector.
 
-- `FIREBASE_APP_ID`
-- `GOOGLE_APPLICATION_CREDENTIALS`, pointing to a Firebase service-account JSON file
-- Optional `RELEASE_NOTES`
+Create GitHub Environments named `sit` and `uat`. Add these variables to each:
 
-GitHub Actions exposes the distribution as a manually triggered `Firebase Distribution` workflow. The job reads `FIREBASE_SERVICE_ACCOUNT_JSON` and `FIREBASE_APP_ID` from the `firebase-distribution` GitHub Environment.
+```text
+FIREBASE_APP_ID
+FIREBASE_TESTER_GROUP
+```
+
+Add these secrets to both environments. SIT and UAT use the same non-production
+signing values, while each environment uses its own Firebase service account:
+
+```text
+FIREBASE_SERVICE_ACCOUNT_JSON
+NON_PROD_KEYSTORE_BASE64
+NON_PROD_KEYSTORE_PASSWORD
+NON_PROD_KEY_ALIAS
+NON_PROD_KEY_PASSWORD
+```
+
+Generate `NON_PROD_KEYSTORE_BASE64` on macOS with:
+
+```bash
+base64 -i android/app/authstarter-nonprod.keystore | tr -d '\n'
+```

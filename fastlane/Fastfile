@@ -1,17 +1,42 @@
 default_platform(:android)
 
 platform :android do
-  desc "Build the debug APK used by CI"
-  lane :ci do
+  private_lane :build_release do |options|
+    environment = options[:environment].to_s.downcase
+    UI.user_error!("Environment must be sit or uat") unless %w[sit uat].include?(environment)
+
     gradle(
       task: "assemble",
-      build_type: "Debug",
+      flavor: environment.capitalize,
+      build_type: "Release",
       project_dir: File.expand_path("../android", __dir__)
     )
+
+    artifact_path = File.expand_path(
+      "../android/app/build/outputs/apk/#{environment}/release/app-#{environment}-release.apk",
+      __dir__
+    )
+    UI.user_error!("#{environment.upcase} release APK was not found at #{artifact_path}") unless File.file?(artifact_path)
+
+    artifact_path
   end
 
-  desc "Build and distribute a debug APK with Firebase App Distribution"
+  desc "Build the signed SIT release APK"
+  lane :sit_release do
+    build_release(environment: "sit")
+  end
+
+  desc "Build the signed UAT release APK"
+  lane :uat_release do
+    build_release(environment: "uat")
+  end
+
+  desc "Build and distribute a SIT or UAT release APK with Firebase App Distribution"
   lane :firebase do |options|
+    environment = options[:environment].to_s.downcase
+    environment = ENV.fetch("APP_ENV", "").downcase if environment.empty?
+    UI.user_error!("APP_ENV must be sit or uat") unless %w[sit uat].include?(environment)
+
     firebase_app_id = ENV["FIREBASE_APP_ID"]
     credentials_path = ENV["GOOGLE_APPLICATION_CREDENTIALS"]
 
@@ -19,13 +44,7 @@ platform :android do
     UI.user_error!("GOOGLE_APPLICATION_CREDENTIALS is required") if credentials_path.to_s.empty?
     UI.user_error!("Firebase credentials file was not found") unless File.file?(credentials_path)
 
-    ci
-
-    artifact_path = File.expand_path(
-      "../android/app/build/outputs/apk/debug/app-debug.apk",
-      __dir__
-    )
-    UI.user_error!("Debug APK was not found at #{artifact_path}") unless File.file?(artifact_path)
+    artifact_path = build_release(environment: environment)
 
     notes = options[:release_notes].to_s
     notes = ENV.fetch("RELEASE_NOTES", "").to_s if notes.empty?

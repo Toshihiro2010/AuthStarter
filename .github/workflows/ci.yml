@@ -46,8 +46,8 @@ jobs:
       - name: Run quality checks
         run: yarn validate
 
-  android-debug:
-    name: Android debug build
+  android-sit-debug:
+    name: Android SIT debug build
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -87,14 +87,14 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      - name: Build Android debug APK
+      - name: Build Android SIT debug APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleSitDebug --no-daemon
 
-      - name: Upload debug APK
+      - name: Upload SIT debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: authstarter-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: authstarter-sit-debug-apk
+          path: android/app/build/outputs/apk/sit/debug/app-sit-debug.apk
           if-no-files-found: error
           retention-days: 7
